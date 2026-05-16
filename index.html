@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Deutsch Lernen – Flashcards</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0e17;
+    --surface: #1a1928;
+    --card-front: #1e1d2e;
+    --card-back: #12213a;
+    --accent: #f4a261;
+    --accent2: #e76f51;
+    --green: #52b788;
+    --red: #e63946;
+    --blue: #4cc9f0;
+    --text: #fffffe;
+    --muted: #a7a9be;
+    --border: rgba(255,255,255,0.08);
+    --gold: #ffd166;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  #header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+  #header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  #score-display {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.78rem;
+  }
+  .score-pill {
+    background: rgba(255,255,255,0.07);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .score-pill.correct { color: var(--green); }
+  .score-pill.wrong { color: var(--red); }
+  #progress-bar-wrap {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    height: 4px;
+    margin-top: 6px;
+  }
+  #progress-bar {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* CATEGORY TABS */
+  #category-bar {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  #category-bar::-webkit-scrollbar { display: none; }
+  .cat-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 5px 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .cat-btn.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* MAIN AREA */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    gap: 12px;
+  }
+
+  /* CARD COUNTER */
+  #card-counter {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* FLASHCARD */
+  #card-scene {
+    width: 100%;
+    max-width: 420px;
+    perspective: 1000px;
+    flex-shrink: 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  #card-inner {
+    position: relative;
+    width: 100%;
+    transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+    transform-style: preserve-3d;
+  }
+  #card-inner.flipped { transform: rotateY(180deg); }
+  .card-face {
+    width: 100%;
+    min-height: 200px;
+    border-radius: 18px;
+    padding: 22px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border: 1px solid var(--border);
+  }
+  #card-front {
+    background: linear-gradient(145deg, #1e1d2e, #16152a);
+    position: relative;
+  }
+  #card-back {
+    background: linear-gradient(145deg, #12213a, #0d1a30);
+    position: absolute;
+    top: 0; left: 0;
+    transform: rotateY(180deg);
+  }
+  .card-category-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  .card-german {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+    margin-bottom: 8px;
+  }
+  .card-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .card-english {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+    color: var(--blue);
+    margin-bottom: 10px;
+  }
+  .card-explanation {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 340px;
+  }
+  .card-explanation strong { color: var(--accent); }
+  .card-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    margin: 8px 0;
+    text-align: left;
+  }
+  .card-table th { color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  .card-table td { padding: 4px 6px; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .card-table td:first-child { color: var(--text); font-weight: 500; }
+  .tap-hint {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.2);
+    margin-top: 14px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* QUIZ SECTION */
+  #quiz-section {
+    width: 100%;
+    max-width: 420px;
+  }
+  .quiz-question {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 14px;
+    line-height: 1.4;
+    text-align: center;
+  }
+  .quiz-question .blank {
+    display: inline-block;
+    border-bottom: 2px solid var(--accent);
+    min-width: 60px;
+    color: var(--accent);
+    padding: 0 4px;
+  }
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .quiz-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 500;
+    padding: 13px 10px;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: center;
+    line-height: 1.3;
+  }
+  .quiz-btn:active { transform: scale(0.97); }
+  .quiz-btn.correct-answer {
+    background: rgba(82,183,136,0.18);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .quiz-btn.wrong-answer {
+    background: rgba(230,57,70,0.13);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .quiz-btn.disabled { cursor: default; pointer-events: none; opacity: 0.5; }
+
+  /* FEEDBACK */
+  #feedback-box {
+    width: 100%;
+    max-width: 420px;
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+  #feedback-box.show { display: block; }
+  #feedback-box.success {
+    background: rgba(82,183,136,0.12);
+    border: 1px solid rgba(82,183,136,0.3);
+    color: var(--green);
+  }
+  #feedback-box.error {
+    background: rgba(230,57,70,0.1);
+    border: 1px solid rgba(230,57,70,0.25);
+    color: #f08080;
+  }
+  #feedback-box strong { display: block; font-size: 1rem; margin-bottom: 6px; }
+  #feedback-box .explanation { color: var(--muted); margin-top: 6px; font-size: 0.8rem; }
+  #feedback-box .explanation em { color: var(--blue); font-style: normal; }
+
+  /* FILL BLANK */
+  .fill-input-wrap { width: 100%; display: flex; gap: 8px; margin-top: 4px; }
+  .fill-input {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .fill-input:focus { border-color: var(--accent); }
+  .fill-submit {
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: #000;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 12px 18px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .fill-submit:active { opacity: 0.8; }
+
+  /* NAV BUTTONS */
+  #nav-buttons {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    max-width: 420px;
+    flex-shrink: 0;
+    padding-bottom: 4px;
+  }
+  .nav-btn {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 13px;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: center;
+  }
+  .nav-btn:active { transform: scale(0.97); }
+  .nav-btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    color: #000;
+  }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+
+  /* MODE BADGE */
+  .mode-badge {
+    display: inline-block;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    background: rgba(244,162,97,0.15);
+    color: var(--accent);
+    border-radius: 10px;
+    padding: 3px 8px;
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  .mode-badge.quiz-mode { background: rgba(76,201,240,0.12); color: var(--blue); }
+  .mode-badge.reading-mode { background: rgba(255,209,102,0.12); color: var(--gold); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+  }
+  .shake { animation: shake 0.4s ease; }
+
+  #end-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    padding: 30px 20px;
+  }
+  #end-screen.show { display: flex; }
+  #end-screen h2 { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--accent); }
+  #end-screen .final-score { font-size: 1.4rem; font-weight: 700; color: var(--green); }
+  #end-screen p { color: var(--muted); font-size: 0.9rem; }
+  #restart-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 14px;
+    color: #000;
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 15px 40px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>🇩🇪 Deutsch Lernen</h1>
+  <div id="score-display">
+    <div class="score-pill correct">✓ <span id="correct-count">0</span></div>
+    <div class="score-pill wrong">✗ <span id="wrong-count">0</span></div>
+  </div>
+</div>
+<div style="background:var(--surface); padding: 0 16px 8px; flex-shrink:0;">
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+</div>
+
+<div id="category-bar">
+  <button class="cat-btn active" onclick="filterCategory('all')">All</button>
+  <button class="cat-btn" onclick="filterCategory('verbs')">Verbs A1</button>
+  <button class="cat-btn" onclick="filterCategory('modal')">Modals</button>
+  <button class="cat-btn" onclick="filterCategory('word-order')">Word Order</button>
+  <button class="cat-btn" onclick="filterCategory('time')">Time & Dates</button>
+  <button class="cat-btn" onclick="filterCategory('pronouns')">Pronouns</button>
+  <button class="cat-btn" onclick="filterCategory('accusative')">Accusative</button>
+  <button class="cat-btn" onclick="filterCategory('separable')">Trennbare</button>
+  <button class="cat-btn" onclick="filterCategory('prateritum')">Präteritum</button>
+  <button class="cat-btn" onclick="filterCategory('reading')">📖 Reading</button>
+</div>
+
+<div id="main">
+  <div id="card-counter">Card <span id="cur">1</span> of <span id="total">0</span></div>
+
+  <!-- FLASHCARD -->
+  <div id="card-scene" onclick="flipCard()">
+    <div id="card-inner">
+      <div class="card-face" id="card-front"></div>
+      <div class="card-face" id="card-back"></div>
+    </div>
+  </div>
+
+  <!-- QUIZ SECTION -->
+  <div id="quiz-section" style="display:none;"></div>
+
+  <!-- FEEDBACK -->
+  <div id="feedback-box"></div>
+
+  <!-- END -->
+  <div id="end-screen">
+    <h2>Ausgezeichnet! 🎉</h2>
+    <div class="final-score">Score: <span id="final-score-val">0</span> / <span id="final-total-val">0</span></div>
+    <p>Du hast alle Karten geschafft!</p>
+    <button id="restart-btn" onclick="restart()">Nochmal spielen 🔄</button>
+  </div>
+</div>
+
+<div id="nav-buttons">
+  <button class="nav-btn" id="prev-btn" onclick="prevCard()">← Zurück</button>
+  <button class="nav-btn primary" id="next-btn" onclick="nextCard()">Weiter →</button>
+</div>
+
+<script>
+const CARDS = [
+  // ===== VERB CONJUGATION =====
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verbs – Present Tense', german: 'machen (to make/do)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to make / to do',
+      table: [['ich','mache'],['du','machst'],['er/sie/es','macht'],['wir','machen'],['ihr','macht'],['sie/Sie','machen']],
+      note: 'Regular verbs: remove <strong>-en</strong>, add endings: -e, -st, -t, -en, -t, -en.'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verbs – Present Tense', german: 'spielen (to play)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to play',
+      table: [['ich','spiele'],['du','spielst'],['er/sie/es','spielt'],['wir','spielen'],['ihr','spielt'],['sie/Sie','spielen']],
+      note: 'Tip: <strong>spielen</strong> follows the standard pattern perfectly.'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verbs – Present Tense', german: 'lernen (to learn)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to learn / to study',
+      table: [['ich','lerne'],['du','lernst'],['er/sie/es','lernt'],['wir','lernen'],['ihr','lernt'],['sie/Sie','lernen']],
+      note: 'You are using <strong>lernen</strong> right now!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'quiz', question: 'How do you say "he plays" in German?',
+    options: ['er spiele','er spielen','er spielt','er spielst'], correct: 2,
+    explanation: '<strong>er spielt</strong> — 3rd person singular gets the <em>-t</em> ending. er/sie/es always takes <em>-t</em> for regular verbs.',
+    hint: 'Think: 3rd person singular regular verb ending...'
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Present Tense', german: 'sein (to be)', hint: 'Highly irregular!' },
+    back: {
+      english: 'to be',
+      table: [['ich','bin'],['du','bist'],['er/sie/es','ist'],['wir','sind'],['ihr','seid'],['sie/Sie','sind']],
+      note: '<strong>sein</strong> is the most important German verb. Every form is irregular — memorize all!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Present Tense', german: 'haben (to have)', hint: 'Irregular in du/er forms' },
+    back: {
+      english: 'to have',
+      table: [['ich','habe'],['du','hast'],['er/sie/es','hat'],['wir','haben'],['ihr','habt'],['sie/Sie','haben']],
+      note: '<strong>du hast</strong> (not habst!) and <strong>er hat</strong> — the b drops in 2nd/3rd person singular.'
+    }
+  },
+  {
+    cat: 'verbs', type: 'quiz', question: 'Fill in the blank: "Ich ___ einen Bruder." (I have a brother.)',
+    options: ['bin','habe','hat','bist'], correct: 1,
+    explanation: '<strong>Ich habe</strong> — 1st person singular of "haben". Don\'t confuse with "sein"!',
+    hint: '"haben" = to have. What is the ich-form?'
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Stem-Change', german: 'fahren (to drive/go)', hint: 'a→ä in du/er' },
+    back: {
+      english: 'to drive / to travel (by vehicle)',
+      table: [['ich','fahre'],['du','fährst'],['er/sie/es','fährt'],['wir','fahren'],['ihr','fahrt'],['sie/Sie','fahren']],
+      note: '<strong>a→ä</strong> vowel change in 2nd & 3rd person singular. Watch for this pattern!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Stem-Change', german: 'lesen (to read)', hint: 'e→ie in du/er' },
+    back: {
+      english: 'to read',
+      table: [['ich','lese'],['du','liest'],['er/sie/es','liest'],['wir','lesen'],['ihr','lest'],['sie/Sie','lesen']],
+      note: '<strong>e→ie</strong> vowel change. Also: "du liest" and "er liest" look the same — context tells you who!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Stem-Change', german: 'sprechen (to speak)', hint: 'e→i in du/er' },
+    back: {
+      english: 'to speak',
+      table: [['ich','spreche'],['du','sprichst'],['er/sie/es','spricht'],['wir','sprechen'],['ihr','sprecht'],['sie/Sie','sprechen']],
+      note: '<strong>e→i</strong> change. "Sprichst du Deutsch?" — Do you speak German?'
+    }
+  },
+  {
+    cat: 'verbs', type: 'quiz', question: '"Du ___ sehr schnell Deutsch." (You speak German very fast.)',
+    options: ['sprechst','spreche','sprichst','spricht'], correct: 2,
+    explanation: '<strong>du sprichst</strong> — stem-change e→i for "sprechen" in 2nd person singular.',
+    hint: 'sprechen has a stem vowel change for du/er/sie/es. e becomes...'
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verb – Present Tense', german: 'kaufen (to buy)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to buy',
+      table: [['ich','kaufe'],['du','kaufst'],['er/sie/es','kauft'],['wir','kaufen'],['ihr','kauft'],['sie/Sie','kaufen']],
+      note: 'Useful for shopping: <strong>"Ich kaufe Brot"</strong> = I am buying bread.'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb', german: 'gehen (to go)', hint: 'Mostly regular but important' },
+    back: {
+      english: 'to go (on foot)',
+      table: [['ich','gehe'],['du','gehst'],['er/sie/es','geht'],['wir','gehen'],['ihr','geht'],['sie/Sie','gehen']],
+      note: '<strong>gehen</strong> conjugates regularly but is crucial. "Wohin gehst du?" = Where are you going?'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verb – Present Tense', german: 'trinken (to drink)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to drink',
+      table: [['ich','trinke'],['du','trinkst'],['er/sie/es','trinkt'],['wir','trinken'],['ihr','trinkt'],['sie/Sie','trinken']],
+      note: '"Was trinkst du?" = What are you drinking?'
+    }
+  },
+  {
+    cat: 'verbs', type: 'quiz', question: '"Er ___ Kaffee." (He drinks coffee.)',
+    options: ['trinkt','trinkst','trinke','trinken'], correct: 0,
+    explanation: '<strong>er trinkt</strong> — 3rd person singular, regular verb ending -t.',
+    hint: '3rd person singular (er/sie/es) always ends in...'
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – Stem-Change', german: 'essen (to eat)', hint: 'e→i in du/er' },
+    back: {
+      english: 'to eat',
+      table: [['ich','esse'],['du','isst'],['er/sie/es','isst'],['wir','essen'],['ihr','esst'],['sie/Sie','essen']],
+      note: '<strong>e→i</strong> change. "Was isst du?" = What are you eating? Perfect for restaurant talk!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Regular Verb', german: 'wohnen (to live/reside)', hint: 'Regular -en verb' },
+    back: {
+      english: 'to live (somewhere)',
+      table: [['ich','wohne'],['du','wohnst'],['er/sie/es','wohnt'],['wir','wohnen'],['ihr','wohnt'],['sie/Sie','wohnen']],
+      note: '"Wo wohnst du?" = Where do you live? Essential for introductions!'
+    }
+  },
+  {
+    cat: 'verbs', type: 'flashcard',
+    front: { label: 'Irregular Verb – kommen', german: 'kommen (to come)', hint: 'Regular pattern, but vital' },
+    back: {
+      english: 'to come',
+      table: [['ich','komme'],['du','kommst'],['er/sie/es','kommt'],['wir','kommen'],['ihr','kommt'],['sie/Sie','kommen']],
+      note: '"Woher kommst du?" = Where do you come from? Very common A1 question.'
+    }
+  },
+  {
+    cat: 'verbs', type: 'quiz', question: '"Wir ___ morgen." (We are coming tomorrow.)',
+    options: ['kommt','kommst','komme','kommen'], correct: 3,
+    explanation: '<strong>wir kommen</strong> — 1st person plural uses the infinitive form (full -en ending).',
+    hint: 'wir/sie/Sie all use the same form as the infinitive...'
+  },
+
+  // ===== MODAL VERBS =====
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verbs – Meaning', german: 'Die 6 Modalverben', hint: 'Tap to see all meanings' },
+    back: {
+      english: 'The 6 Modal Verbs',
+      table: [
+        ['können','can / to be able to'],['müssen','must / to have to'],['wollen','to want to'],
+        ['sollen','should / to be supposed to'],['dürfen','may / to be allowed to'],['mögen','to like']
+      ],
+      note: 'Modals go in <strong>Position 2</strong>; the main verb goes to the <strong>end</strong> in infinitive form.'
+    }
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verb – können', german: 'können (can / to be able to)', hint: 'Tap to see conjugation' },
+    back: {
+      english: 'can / to be able to',
+      table: [['ich','kann'],['du','kannst'],['er/sie/es','kann'],['wir','können'],['ihr','könnt'],['sie/Sie','können']],
+      note: 'Note: <strong>ich kann = er kann</strong> (same form!). "Ich kann Deutsch sprechen." = I can speak German.'
+    }
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verb – müssen', german: 'müssen (must / have to)', hint: 'Tap to see conjugation' },
+    back: {
+      english: 'must / to have to',
+      table: [['ich','muss'],['du','musst'],['er/sie/es','muss'],['wir','müssen'],['ihr','müsst'],['sie/Sie','müssen']],
+      note: '"Ich muss arbeiten." = I must work. Ich/er forms are always the same for modals!'
+    }
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verb – wollen', german: 'wollen (to want to)', hint: 'Tap to see conjugation' },
+    back: {
+      english: 'to want to',
+      table: [['ich','will'],['du','willst'],['er/sie/es','will'],['wir','wollen'],['ihr','wollt'],['sie/Sie','wollen']],
+      note: '"Ich will Kaffee trinken." = I want to drink coffee. Watch out: <strong>will ≠ "will"</strong> in English!'
+    }
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verb – dürfen', german: 'dürfen (may / allowed to)', hint: 'Tap to see conjugation' },
+    back: {
+      english: 'may / to be allowed to',
+      table: [['ich','darf'],['du','darfst'],['er/sie/es','darf'],['wir','dürfen'],['ihr','dürft'],['sie/Sie','dürfen']],
+      note: '"Darf ich bitte die Rechnung haben?" = May I have the bill please?'
+    }
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Modal Verb – sollen', german: 'sollen (should / supposed to)', hint: 'Tap to see conjugation' },
+    back: {
+      english: 'should / to be supposed to',
+      table: [['ich','soll'],['du','sollst'],['er/sie/es','soll'],['wir','sollen'],['ihr','sollt'],['sie/Sie','sollen']],
+      note: '"Du sollst um 8 Uhr kommen." = You are supposed to come at 8 o\'clock.'
+    }
+  },
+  {
+    cat: 'modal', type: 'quiz', question: '"Ich ___ heute nicht arbeiten." (I don\'t have to work today.)',
+    options: ['muss','will','kann','soll'], correct: 0,
+    explanation: '<strong>Ich muss</strong> — "müssen" = must/have to. Combined with "nicht" it means "don\'t have to".',
+    hint: 'Which modal means "to have to / must"?'
+  },
+  {
+    cat: 'modal', type: 'quiz', question: '"___ du mir helfen?" (Can you help me?)',
+    options: ['Musst','Kannst','Willst','Darfst'], correct: 1,
+    explanation: '<strong>Kannst du mir helfen?</strong> — "können" = can/to be able to. A polite common request.',
+    hint: '"Can" in German = kön...'
+  },
+  {
+    cat: 'modal', type: 'flashcard',
+    front: { label: 'Polite Phrase', german: 'Ich hätte gern…', hint: 'Ordering food or making requests' },
+    back: {
+      english: 'I would like… (polite)',
+      table: [['Ich hätte gern','I would like'],['einen Kaffee','a coffee'],['ein Bier','a beer'],['die Rechnung','the bill']],
+      note: '<strong>Ich hätte gern</strong> is the polite Konjunktiv II form of "haben". Used for ordering. Example: "Ich hätte gern einen Tee, bitte."'
+    }
+  },
+  {
+    cat: 'modal', type: 'quiz', question: 'You are at a restaurant. How do you politely order a water?',
+    options: ['Ich will Wasser.','Gib mir Wasser!','Ich hätte gern ein Wasser, bitte.','Haben Sie Wasser?'], correct: 2,
+    explanation: '<strong>Ich hätte gern ein Wasser, bitte.</strong> — the most polite way to order. "Ich will" is grammatically correct but sounds rude in this context!',
+    hint: 'Which phrase uses the polite "hätte gern" structure?'
+  },
+
+  // ===== WORD ORDER =====
+  {
+    cat: 'word-order', type: 'flashcard',
+    front: { label: 'Word Order – Rule 1', german: 'Verb in Position 2', hint: 'The most important German rule!' },
+    back: {
+      english: 'The verb ALWAYS goes in position 2',
+      table: [['Ich','lerne','heute','Deutsch.'],['Heute','lerne','ich','Deutsch.'],['Deutsch','lerne','ich','heute.']],
+      note: 'No matter what comes first, the <strong>conjugated verb stays in position 2</strong>. Subject can move!'
+    }
+  },
+  {
+    cat: 'word-order', type: 'quiz', question: 'Rearrange: "Morgen / ich / gehe / ins Kino." — What is correct?',
+    options: ['Morgen gehe ich ins Kino.','Morgen ich gehe ins Kino.','Ich morgen gehe ins Kino.','Gehe ich morgen ins Kino.'], correct: 0,
+    explanation: '<strong>Morgen gehe ich ins Kino.</strong> — "Morgen" is in position 1, so verb "gehe" must be in position 2, then subject "ich" comes after.',
+    hint: 'The verb must always be in position 2, no matter what starts the sentence.'
+  },
+  {
+    cat: 'word-order', type: 'flashcard',
+    front: { label: 'Word Order – Modal Verbs', german: 'Modal + Infinitiv am Ende', hint: 'Modal in pos.2, infinitive at end' },
+    back: {
+      english: 'Modal verb sentence structure',
+      table: [['Ich','muss','heute','arbeiten.'],['Kannst','du','mir','helfen?'],['Er','will','Kaffee','trinken.']],
+      note: 'Modal verb in <strong>position 2</strong>, main verb in <strong>infinitive at the end</strong>. The modal is the "frame opener".'
+    }
+  },
+  {
+    cat: 'word-order', type: 'quiz', question: 'Which sentence has correct word order with a modal verb?',
+    options: ['Ich sprechen kann Deutsch.','Ich kann Deutsch sprechen.','Ich kann sprechen Deutsch.','Kann Deutsch sprechen ich.'], correct: 1,
+    explanation: '<strong>Ich kann Deutsch sprechen.</strong> — Modal "kann" in pos. 2, infinitive "sprechen" at the very end.',
+    hint: 'Remember: modal in position 2, infinitive goes to the END.'
+  },
+  {
+    cat: 'word-order', type: 'flashcard',
+    front: { label: 'Word Order – Time', german: 'TeKaMoLo Rule', hint: 'Order of time/manner/place' },
+    back: {
+      english: 'Time → Cause → Manner → Place',
+      table: [['Te','Temporal (when)','morgen, um 8 Uhr'],['Ka','Kausal (why)','wegen des Regens'],['Mo','Modal (how)','schnell, gut'],['Lo','Lokal (where)','in Berlin, nach Hause']],
+      note: 'Example: <strong>"Ich fahre morgen schnell nach Berlin."</strong> (Time → Manner → Place)'
+    }
+  },
+
+  // ===== TIME & DATES =====
+  {
+    cat: 'time', type: 'flashcard',
+    front: { label: 'Time Words', german: 'Zeitadverbien', hint: 'Days before and after today' },
+    back: {
+      english: 'Time expressions',
+      table: [
+        ['vorgestern','the day before yesterday'],['gestern','yesterday'],['heute','today'],
+        ['morgen','tomorrow'],['übermorgen','the day after tomorrow'],['bald','soon'],['immer','always'],
+        ['manchmal','sometimes'],['nie','never'],['oft','often']
+      ],
+      note: 'Don\'t confuse <strong>der Morgen</strong> (the morning) with <strong>morgen</strong> (tomorrow)!'
+    }
+  },
+  {
+    cat: 'time', type: 'quiz', question: '"___ war ich krank." (The day before yesterday I was sick.)',
+    options: ['Gestern','Vorgestern','Übermorgen','Morgen'], correct: 1,
+    explanation: '<strong>Vorgestern</strong> = the day before yesterday. Vor = before, gestern = yesterday.',
+    hint: '"vor" means "before" in German. What does "vor + gestern" mean?'
+  },
+  {
+    cat: 'time', type: 'flashcard',
+    front: { label: 'Official Time (24h)', german: 'Wie viel Uhr ist es? – Offiziell', hint: 'Train/TV schedule style' },
+    back: {
+      english: 'Official time telling',
+      table: [
+        ['9:00','neun Uhr'],['13:30','dreizehn Uhr dreißig'],['16:15','sechzehn Uhr fünfzehn'],
+        ['20:45','zwanzig Uhr fünfundvierzig'],['0:00','null Uhr / Mitternacht']
+      ],
+      note: 'Official time uses the <strong>24-hour clock</strong>. Just say the number + Uhr + minutes.'
+    }
+  },
+  {
+    cat: 'time', type: 'flashcard',
+    front: { label: 'Unofficial Time (casual)', german: 'Wie viel Uhr ist es? – Umgangssprachlich', hint: 'How friends tell time' },
+    back: {
+      english: 'Casual time expressions',
+      table: [
+        ['3:00','drei Uhr'],['3:15','Viertel nach drei'],['3:30','halb vier (!)'],
+        ['3:45','Viertel vor vier'],['3:10','zehn nach drei'],['3:50','zehn vor vier']
+      ],
+      note: '<strong>halb vier = 3:30!</strong> (half of four, not half four = 4:30). This confuses many learners!'
+    }
+  },
+  {
+    cat: 'time', type: 'quiz', question: 'It is 7:30. How do you say it casually?',
+    options: ['halb sieben','halb acht','Viertel nach sieben','sieben Uhr dreißig'], correct: 1,
+    explanation: '<strong>halb acht</strong> = 7:30. In German, "halb acht" means "half way to eight", i.e. 30 minutes before 8.',
+    hint: '"halb" refers to the NEXT hour, not the current one!'
+  },
+  {
+    cat: 'time', type: 'quiz', question: '"Viertel vor neun" = ?',
+    options: ['9:15','8:45','9:45','8:15'], correct: 1,
+    explanation: '<strong>8:45</strong> — "Viertel vor neun" = a quarter before nine = 15 minutes before 9:00.',
+    hint: '"vor" = before. A quarter (15 min) before nine...'
+  },
+  {
+    cat: 'time', type: 'flashcard',
+    front: { label: 'Ordinalzahlen – Dates', german: 'Der wievielte ist heute?', hint: 'Tap for ordinal numbers 1–31' },
+    back: {
+      english: 'Ordinal numbers for dates',
+      table: [
+        ['1.','erst-','(am ersten)'],['2.','zweit-','(am zweiten)'],['3.','dritt-','(am dritten)'],
+        ['4.-19.','add -t-','(vierten, fünften...)'],['20.-31.','add -st-','(zwanzigsten, einunddreißigsten)']
+      ],
+      note: 'Dates use <strong>"am" + ordinal + "-en"</strong>: "Heute ist der erste Mai." or "Wir treffen uns am dritten Juni."'
+    }
+  },
+  {
+    cat: 'time', type: 'quiz', question: 'How do you say "on the 3rd of March" in German?',
+    options: ['am drei März','am dritten März','am dritte März','den dritten März'], correct: 1,
+    explanation: '<strong>am dritten März</strong> — "dritten" is the dative form of "dritte" (3rd). Always use "am" + ordinal + "-en" for dates.',
+    hint: '"am" + ordinal number in dative. 3rd = dritt- ... what ending does dative need?'
+  },
+  {
+    cat: 'time', type: 'flashcard',
+    front: { label: 'Days of the Week', german: 'Die Wochentage', hint: 'Tap to see all 7 days' },
+    back: {
+      english: 'Days of the week',
+      table: [
+        ['Montag','Monday'],['Dienstag','Tuesday'],['Mittwoch','Wednesday'],
+        ['Donnerstag','Thursday'],['Freitag','Friday'],['Samstag','Saturday'],['Sonntag','Sunday']
+      ],
+      note: 'Use <strong>"am"</strong> + day: "am Montag" = on Monday. All days are masculine (der).'
+    }
+  },
+
+  // ===== PRONOUNS =====
+  {
+    cat: 'pronouns', type: 'flashcard',
+    front: { label: 'Personal Pronouns – Nominativ', german: 'Personalpronomen (Nominativ)', hint: 'Subject pronouns' },
+    back: {
+      english: 'Nominative personal pronouns',
+      table: [
+        ['ich','I'],['du','you (informal)'],['er','he'],['sie','she'],['es','it'],
+        ['wir','we'],['ihr','you all'],['sie','they'],['Sie','you (formal)']
+      ],
+      note: '<strong>Nominativ</strong> = subject of the sentence. "Ich lerne." <em>Ich</em> is doing the learning.'
+    }
+  },
+  {
+    cat: 'pronouns', type: 'flashcard',
+    front: { label: 'Personal Pronouns – Akkusativ', german: 'Personalpronomen (Akkusativ)', hint: 'Object pronouns' },
+    back: {
+      english: 'Accusative personal pronouns',
+      table: [
+        ['mich','me'],['dich','you'],['ihn','him/it (m)'],['sie','her/it (f)'],['es','it (n)'],
+        ['uns','us'],['euch','you all'],['sie','them'],['Sie','you (formal)']
+      ],
+      note: '<strong>Akkusativ</strong> = direct object. "Er liebt <em>mich</em>." = He loves me. Note: ihn (not er!) for him.'
+    }
+  },
+  {
+    cat: 'pronouns', type: 'quiz', question: '"Ich sehe ___ jeden Tag." (I see him every day.)',
+    options: ['er','ihn','ihm','sein'], correct: 1,
+    explanation: '<strong>ihn</strong> — accusative of "er" (he→him). After the verb "sehen", we need accusative/direct object.',
+    hint: '"him" in accusative is not "er". It changes to...'
+  },
+  {
+    cat: 'pronouns', type: 'quiz', question: '"Sie liebt ___." (She loves me.)',
+    options: ['ich','mir','mich','mein'], correct: 2,
+    explanation: '<strong>mich</strong> = me (accusative). "ich" is nominative (subject), "mich" is accusative (object).',
+    hint: 'Direct object of "lieben" needs accusative. "ich" becomes...'
+  },
+
+  // ===== ACCUSATIVE (mein, für, nouns) =====
+  {
+    cat: 'accusative', type: 'flashcard',
+    front: { label: 'Mein – Nominativ vs Akkusativ', german: 'mein (my) – Cases', hint: 'Tap to see how it changes' },
+    back: {
+      english: 'mein in Nominative and Accusative',
+      table: [
+        ['Nominativ (m)','Das ist mein Bruder.','That is my brother.'],
+        ['Akkusativ (m)','Ich habe meinen Bruder.','I have my brother.'],
+        ['Nominativ (f/n)','Das ist meine Schwester / mein Kind.','—'],
+        ['Akkusativ (f/n)','Ich liebe meine Schwester / mein Kind.','—']
+      ],
+      note: 'Only <strong>masculine (m)</strong> changes: mein → meinen in accusative. Feminine and neuter stay the same!'
+    }
+  },
+  {
+    cat: 'accusative', type: 'quiz', question: '"Ich liebe ___ Vater." (I love my father.)',
+    options: ['mein','meinen','meiner','meinem'], correct: 1,
+    explanation: '<strong>meinen Vater</strong> — "Vater" is masculine, direct object → accusative → mein becomes <em>meinen</em>.',
+    hint: '"Vater" is masculine (der Vater). Masculine accusative changes mein to...'
+  },
+  {
+    cat: 'accusative', type: 'flashcard',
+    front: { label: 'Accusative Preposition: für', german: 'für + Akkusativ', hint: 'Always triggers accusative!' },
+    back: {
+      english: 'für = for (always + accusative)',
+      table: [
+        ['für mich','for me'],['für dich','for you'],['für ihn/sie/es','for him/her/it'],
+        ['für uns','for us'],['für euch','for you all'],['Das ist für meinen Freund.','That is for my friend. (m)']
+      ],
+      note: '<strong>für</strong> ALWAYS takes accusative. "für meinen Bruder" (not mein!) — the -en marks accusative masculine.'
+    }
+  },
+  {
+    cat: 'accusative', type: 'quiz', question: '"Das Geschenk ist für ___ Mutter." (The gift is for my mother.)',
+    options: ['mein','meinen','meine','meiner'], correct: 2,
+    explanation: '<strong>meine Mutter</strong> — "Mutter" is feminine (die). Feminine accusative: meine (no change from nominative).',
+    hint: '"Mutter" is feminine (die Mutter). Feminine: mein-e in accusative.'
+  },
+  {
+    cat: 'accusative', type: 'quiz', question: '"Ich kaufe ___ Freund ein Buch." — Fill in: for my (male) friend.',
+    options: ['mein','meinen','meine','meinem'], correct: 1,
+    explanation: '<strong>meinen Freund</strong> — "Freund" (m) + accusative after "für" (implied here) → meinen.',
+    hint: 'Freund = masculine noun as direct object. Accusative masculine possessive...'
+  },
+  {
+    cat: 'accusative', type: 'flashcard',
+    front: { label: 'More Accusative Prepositions', german: 'Akkusativ-Präpositionen', hint: 'These always take accusative' },
+    back: {
+      english: 'Accusative prepositions',
+      table: [
+        ['durch','through'],['für','for'],['gegen','against'],
+        ['ohne','without'],['um','around / at (time)'],['bis','until / up to'],['entlang','along']
+      ],
+      note: 'Memory trick: <strong>durch, für, gegen, ohne, um</strong> → "d-f-g-o-u" — accusative always!'
+    }
+  },
+
+  // ===== SEPARABLE VERBS =====
+  {
+    cat: 'separable', type: 'flashcard',
+    front: { label: 'Trennbare Verben – Rule', german: 'Separable Verbs Structure', hint: 'Prefix goes to the end!' },
+    back: {
+      english: 'Separable verbs: prefix splits off',
+      table: [
+        ['aufstehen','to get up'],['Ich stehe um 7 Uhr auf.','I get up at 7.'],
+        ['anrufen','to call (phone)'],['Er ruft sie an.','He calls her.'],
+        ['einkaufen','to shop'],['Wir kaufen ein.','We go shopping.']
+      ],
+      note: 'The <strong>prefix goes to the END</strong> of the sentence. "Ich <em>stehe</em> früh <em>auf</em>." The verb is still in position 2, prefix at the end.'
+    }
+  },
+  {
+    cat: 'separable', type: 'quiz', question: '"Wann ___ du ___?" — anrufen: When do you call? (du form)',
+    options: ['rufst … an','rufst … auf','ruf … an','anrufst … du'], correct: 0,
+    explanation: '<strong>rufst … an</strong> — "anrufen" separates: "ruf-" stays in position 2 (conjugated as "rufst"), "-an" goes to the end.',
+    hint: 'Split "anrufen": stem = ruf, prefix = an. Conjugate the stem, send prefix to end.'
+  },
+  {
+    cat: 'separable', type: 'flashcard',
+    front: { label: 'Trennbare Verben – Common List', german: 'Wichtige trennbare Verben', hint: 'Tap to see common ones' },
+    back: {
+      english: 'Common separable verbs',
+      table: [
+        ['aufmachen','to open'],['zumachen','to close'],['anfangen','to begin'],
+        ['aufhören','to stop'],['mitkommen','to come along'],['ausgehen','to go out'],
+        ['fernsehen','to watch TV'],['abholen','to pick up (person)']
+      ],
+      note: 'Common prefixes that separate: <strong>auf-, an-, ab-, aus-, mit-, vor-, zu-, ein-</strong>'
+    }
+  },
+  {
+    cat: 'separable', type: 'quiz', question: '"Das Konzert ___ um 20 Uhr ___." (The concert begins at 8 PM.) — anfangen',
+    options: ['fängt … an','fangt … an','anfängt …','fangen … an'], correct: 0,
+    explanation: '<strong>fängt … an</strong> — "anfangen" is separable AND has a vowel change: a→ä in 3rd person. Prefix "an" goes to end.',
+    hint: 'anfangen = stem-change verb (a→ä) AND separable. er/es fä...t ... an'
+  },
+  {
+    cat: 'separable', type: 'flashcard',
+    front: { label: 'Separable + Modal Verb', german: 'Modal + Trennbares Verb', hint: 'What happens with modals?' },
+    back: {
+      english: 'Separable verbs with modals',
+      table: [
+        ['Ich will ausgehen.','I want to go out.'],
+        ['Du musst aufstehen.','You must get up.'],
+        ['Er kann anrufen.','He can call.']
+      ],
+      note: 'With modal verbs, the separable verb stays <strong>together as infinitive</strong> at the end! No splitting needed.'
+    }
+  },
+
+  // ===== PRÄTERITUM =====
+  {
+    cat: 'prateritum', type: 'flashcard',
+    front: { label: 'Präteritum – haben', german: 'hatte (had) – Past Tense', hint: 'Präteritum of haben' },
+    back: {
+      english: 'hatte = had (simple past)',
+      table: [
+        ['ich hatte','I had'],['du hattest','you had'],['er/sie/es hatte','he/she/it had'],
+        ['wir hatten','we had'],['ihr hattet','you all had'],['sie/Sie hatten','they/you had']
+      ],
+      note: '"Ich hatte keine Zeit." = I had no time. Used more often in <strong>spoken language</strong> than "Perfekt" for sein/haben.'
+    }
+  },
+  {
+    cat: 'prateritum', type: 'flashcard',
+    front: { label: 'Präteritum – sein', german: 'war (was) – Past Tense', hint: 'Präteritum of sein' },
+    back: {
+      english: 'war = was/were (simple past)',
+      table: [
+        ['ich war','I was'],['du warst','you were'],['er/sie/es war','he/she/it was'],
+        ['wir waren','we were'],['ihr wart','you all were'],['sie/Sie waren','they/you were']
+      ],
+      note: '"Wo warst du gestern?" = Where were you yesterday? <strong>war/hatte</strong> are used in speech, unlike other verbs which use Perfekt.'
+    }
+  },
+  {
+    cat: 'prateritum', type: 'quiz', question: '"Gestern ___ ich krank." (Yesterday I was sick.)',
+    options: ['bin','war','hatte','sei'], correct: 1,
+    explanation: '<strong>war</strong> — Präteritum of "sein". "bin" is present tense. For past: ich war.',
+    hint: 'Präteritum (simple past) of "sein". ich ... ?'
+  },
+  {
+    cat: 'prateritum', type: 'quiz', question: '"Wir ___ viel Spaß auf der Party!" (We had a lot of fun at the party!)',
+    options: ['waren','hatten','haben','sind'], correct: 1,
+    explanation: '<strong>hatten</strong> — Präteritum of "haben". "Wir hatten Spaß" = We had fun. "waren" = we were.',
+    hint: '"Spaß haben" = to have fun. Past tense of "haben" for wir...'
+  },
+  {
+    cat: 'prateritum', type: 'quiz', question: '"Das Wetter ___ gestern sehr schön." (The weather was very nice yesterday.)',
+    options: ['hatte','war','ist','hat'], correct: 1,
+    explanation: '<strong>war</strong> — Präteritum of "sein". Weather descriptions use "sein": "Das Wetter war schön."',
+    hint: '"The weather WAS..." — which verb means "to be" and what is its past tense?'
+  },
+  {
+    cat: 'prateritum', type: 'quiz', question: '"Du ___ damals keine Zeit für mich." (You had no time for me back then.)',
+    options: ['warst','hattest','hast','bist'], correct: 1,
+    explanation: '<strong>hattest</strong> — du-form Präteritum of "haben". "Zeit haben" = to have time.',
+    hint: '"keine Zeit haben" in the past. du-form of "hatte" = hatt+est'
+  },
+
+  // ===== READING QUESTIONS =====
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '📅 Einen Termin vereinbaren',
+    text: 'Lena schreibt eine Nachricht an ihren Freund Tobias: "Hey Tobi! Wollen wir uns am Freitag treffen? Ich hätte gern einen Kaffee mit dir. Kannst du um halb vier kommen? Ich bin den ganzen Tag frei, aber übermorgen muss ich arbeiten. Schreib mir bitte!"',
+    translation: 'Lena writes a message to her friend Tobias: "Hey Tobi! Do we want to meet on Friday? I would like to have a coffee with you. Can you come at 3:30? I am free all day, but the day after tomorrow I must work. Please write to me!"'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Halb vier" in the text means what time?',
+    options: ['4:30','3:30','4:15','3:15'], correct: 1,
+    explanation: '<strong>3:30</strong> — "halb vier" literally means "half (way) to four". It\'s 30 minutes before 4:00.',
+    hint: 'Remember: "halb" refers to the NEXT hour in German!'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'Lena says "übermorgen muss ich arbeiten." When is she working?',
+    options: ['yesterday','tomorrow','the day after tomorrow','today'], correct: 2,
+    explanation: '<strong>the day after tomorrow</strong> — "übermorgen" = über (over/past) + morgen (tomorrow) = day after tomorrow.',
+    hint: 'über = over/past, morgen = tomorrow. Together...'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Ich ___ gern einen Kaffee mit dir." (I would like a coffee with you.)',
+    answer: 'hätte', hint: 'Polite form of "haben" in Konjunktiv II for ordering/requesting. Ich hä...'
+  },
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '🎉 Überraschungsparty planen',
+    text: 'Max und Anna planen eine Überraschungsparty für ihre Freundin Sara. Max sagt: "Wir müssen am Samstag, den fünfzehnten März, anfangen. Kannst du die Getränke kaufen?" Anna antwortet: "Ja, ich kaufe Bier und Saft ein. Aber du sollst die Einladungen schreiben! Sag niemandem etwas – es ist eine Überraschung!"',
+    translation: 'Max and Anna are planning a surprise party for their friend Sara. Max says: "We must start on Saturday, the 15th of March. Can you buy the drinks?" Anna replies: "Yes, I\'ll buy beer and juice. But you are supposed to write the invitations! Don\'t tell anyone – it\'s a surprise!"'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'When is the party? (What date?)',
+    options: ['5th of March','15th of March','15th of May','5th of May'], correct: 1,
+    explanation: '<strong>15th of March</strong> — "fünfzehnten März" = fifteenth of March. Ordinal: fünfzehn + -ten (dative after "am").',
+    hint: '"fünfzehn" = 15. The month "März" = March.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'Anna says "ich kaufe Bier und Saft ein." What verb is being used?',
+    options: ['kaufen','einkaufen','ankaufen','aufkaufen'], correct: 1,
+    explanation: '<strong>einkaufen</strong> (to go shopping) — separable verb! The prefix "ein-" moves to the end: "kaufe … ein".',
+    hint: 'Look at the structure: "kaufe ... ein" — separable verb! Which one ends in "-kaufen"?'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Du ___ die Einladungen schreiben." (You are supposed to write the invitations.)',
+    answer: 'sollst', hint: 'Modal verb meaning "supposed to/should" in du-form. soll + -st'
+  },
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '🍽️ Im Restaurant bestellen',
+    text: 'Familie Müller ist im Restaurant. Die Kellnerin kommt: "Guten Abend! Was möchten Sie trinken?" Herr Müller sagt: "Ich hätte gern ein Glas Rotwein." Frau Müller sagt: "Für mich bitte ein Mineralwasser." Die Kellnerin fragt: "Und was darf ich Ihnen bringen?" Herr Müller antwortet: "Ich nehme das Schnitzel. Und meine Frau hätte gern den Salat, bitte."',
+    translation: 'The Müller family is in a restaurant. The waitress comes: "Good evening! What would you like to drink?" Mr. Müller says: "I would like a glass of red wine." Mrs. Müller says: "For me, please a mineral water." The waitress asks: "And what may I bring you?" Mr. Müller replies: "I\'ll have the schnitzel. And my wife would like the salad, please."'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Für mich bitte ein Mineralwasser." — What case is "mich"?',
+    options: ['Nominativ','Dativ','Akkusativ','Genitiv'], correct: 2,
+    explanation: '<strong>Akkusativ</strong> — "für" always takes the accusative. "mich" is the accusative form of "ich".',
+    hint: '"für" is an accusative preposition. "ich" in accusative = ?'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'Mr. Müller says "ich nehme das Schnitzel." What does "nehmen" mean here?',
+    options: ['I want','I take / I\'ll have','I need','I see'], correct: 1,
+    explanation: '<strong>I\'ll have / I take</strong> — In German restaurants, "ich nehme..." (I\'ll take) is a common way to order, just like "ich hätte gern...".',
+    hint: '"nehmen" = to take. In a restaurant context, what does "I take the schnitzel" imply?'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Meine Frau ___ gern den Salat." (My wife would like the salad.)',
+    answer: 'hätte', hint: 'Konjunktiv II of "haben", 3rd person singular. hat → hä...te'
+  },
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '☕ Das Kaffeehaus in Wien',
+    text: 'Das Wiener Kaffeehaus ist weltberühmt. Man kann dort stundenlang sitzen, Zeitung lesen und Kaffee trinken. Die bekanntesten Kaffeehäuser heißen Café Central und Café Hawelka. Ein "kleiner Brauner" ist ein Espresso mit einem Schuss Milch. Die Kellner tragen oft schwarze Anzüge und sind sehr formell. Im Kaffeehaus war man gestern, ist man heute, und wird man auch morgen sein.',
+    translation: 'The Viennese coffeehouse is world-famous. One can sit there for hours, read newspapers and drink coffee. The most famous coffeehouses are called Café Central and Café Hawelka. A "kleiner Brauner" is an espresso with a dash of milk. The waiters often wear black suits and are very formal. One was in the coffeehouse yesterday, is there today, and will be there tomorrow too.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'What is a "kleiner Brauner"?',
+    options: ['A small beer','An espresso with milk','A dark chocolate','A brown bread roll'], correct: 1,
+    explanation: '<strong>An espresso with a dash of milk</strong> — literally "small brown one". A classic Viennese coffee order!',
+    hint: 'The text directly describes this: "ein Espresso mit einem Schuss Milch"'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Man kann dort stundenlang sitzen." What is the modal verb here?',
+    options: ['müssen','wollen','können','dürfen'], correct: 2,
+    explanation: '<strong>können</strong> (can) — "man kann... sitzen" = one can sit there. The modal is in position 2, infinitive at the end.',
+    hint: '"can" in German = kön... Look for the modal in position 2.'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Die Kellner ___ oft schwarze Anzüge." (The waiters often wear black suits.)',
+    answer: 'tragen', hint: 'Irregular verb: tragen (to wear/carry). 3rd person plural (sie) = infinitive form.'
+  },
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '🍺 Biergarten & Strandbar',
+    text: 'Im Sommer gehen Deutsche gerne in den Biergarten oder zur Strandbar. Im Biergarten kann man unter Kastanienbäumen sitzen und ein kühles Bier trinken. Man darf oft sein eigenes Essen mitbringen! Die Strandbar liegt am Wasser – manchmal sogar mitten in der Stadt! Man bestellt Cocktails und hört Musik. Gestern war die Strandbar voll, aber heute ist das Wetter schlecht. Übermorgen soll es wieder sonnig werden.',
+    translation: 'In summer, Germans like to go to the beer garden or beach bar. In the beer garden, one can sit under chestnut trees and drink a cool beer. You are often allowed to bring your own food! The beach bar is located by the water – sometimes even in the middle of the city! One orders cocktails and listens to music. Yesterday the beach bar was full, but today the weather is bad. The day after tomorrow it should be sunny again.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Man darf oft sein eigenes Essen mitbringen!" What does this mean?',
+    options: ['You must bring your own food','You can never bring food','You are often allowed to bring your own food','You should buy food there'], correct: 2,
+    explanation: '<strong>dürfen</strong> = to be allowed to. "man darf... mitbringen" = one is allowed to bring along. "mitbringen" is a separable verb!',
+    hint: '"dürfen" = to be allowed to/may. "mitbringen" is separable: mit + bringen.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: 'When does the text say it will be sunny again?',
+    options: ['Yesterday','Today','Tomorrow','The day after tomorrow'], correct: 3,
+    explanation: '<strong>Übermorgen</strong> = the day after tomorrow. "Übermorgen soll es wieder sonnig werden."',
+    hint: 'Look for the time word: über + morgen...'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Gestern ___ die Strandbar voll." (Yesterday the beach bar was full.)',
+    answer: 'war', hint: 'Präteritum (simple past) of "sein". It was... = es ...'
+  },
+  {
+    cat: 'reading', type: 'reading-intro',
+    title: '🍻 Die Kneipe',
+    text: 'Eine Kneipe ist eine typisch deutsche Bar. Es gibt Bier vom Fass, Schnaps und manchmal auch Essen. Gestern Abend war Tom in seiner Lieblingskneipe. Er hatte einen langen Tag und wollte sich entspannen. Er rief seinen Freund Markus an und fragte: "Kommst du mit?" Markus antwortete: "Klar! Ich hole dich um acht Uhr ab." Sie tranken zwei Bier und spielten Darts. Um Mitternacht mussten sie nach Hause gehen.',
+    translation: 'A "Kneipe" is a typical German bar. There is draught beer, schnapps and sometimes food too. Yesterday evening Tom was in his favorite pub. He had a long day and wanted to relax. He called his friend Markus and asked: "Are you coming along?" Markus replied: "Sure! I\'ll pick you up at 8 o\'clock." They drank two beers and played darts. At midnight they had to go home.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Er rief seinen Freund Markus an." Which separable verb is this?',
+    options: ['anrufen','aufrufen','einrufen','ausrufen'], correct: 0,
+    explanation: '<strong>anrufen</strong> (to call by phone) — past tense here is "rief... an". The prefix "an" stays at the end even in past tense.',
+    hint: 'The prefix "an" is at the end. The verb "rief" comes from which verb?'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Ich hole dich um acht Uhr ab." What separable verb is Markus using?',
+    options: ['ausgehen','abholen','aufholen','einholen'], correct: 1,
+    explanation: '<strong>abholen</strong> (to pick someone up) — "hole... ab": stem "hol" in position 2, prefix "ab" at the end. "Ich hole dich ab" = I\'ll pick you up.',
+    hint: '"dich... ab" at the end. The verb starts with "ab-" and means to pick someone up.'
+  },
+  {
+    cat: 'reading', type: 'quiz', question: '"Sie hatten einen langen Tag." — What form is this?',
+    options: ['Present tense of haben','Präteritum of haben','Präteritum of sein','Perfekt of haben'], correct: 1,
+    explanation: '<strong>Präteritum of haben</strong> — "hatten" is the wir/sie form of Präteritum (simple past) of "haben".',
+    hint: '"hatten" comes from "haben" in simple past tense. What is that tense called?'
+  },
+  {
+    cat: 'reading', type: 'fill-blank',
+    question: 'Complete: "Um Mitternacht ___ sie nach Hause gehen." (At midnight they had to go home.)',
+    answer: 'mussten', hint: 'Präteritum of "müssen" for sie (they). muss → muss + ten'
+  },
+
+  // HARDER COMBO QUESTIONS
+  {
+    cat: 'word-order', type: 'quiz',
+    question: '"Every day I drink coffee with my friend." → Correct German?',
+    options: [
+      'Ich trinke jeden Tag Kaffee mit meinem Freund.',
+      'Jeden Tag ich trinke Kaffee mit meinem Freund.',
+      'Kaffee trinke ich jeden Tag mit meinem Freund.',
+      'Both A and C are correct.'
+    ], correct: 3,
+    explanation: '<strong>Both A and C are correct!</strong> In German, both are valid. In A, "ich" is pos.1, verb pos.2. In C, "Kaffee" is pos.1, verb pos.2 (inversion), then subject. Both follow V2 rule!',
+    hint: 'Remember: the verb must be in position 2, but what comes first can vary!'
+  },
+  {
+    cat: 'pronouns', type: 'quiz',
+    question: '"Er sieht ___ und ___." (He sees us and you [formal].)',
+    options: ['wir und Sie','uns und Ihnen','uns und Sie','wir und Ihnen'], correct: 2,
+    explanation: '<strong>uns und Sie</strong> — "uns" = us (accusative of wir). "Sie" (formal you) stays "Sie" in accusative too!',
+    hint: 'After "sehen" (to see), we need accusative. "wir" → "uns". Formal Sie stays "Sie" in accusative.'
+  },
+  {
+    cat: 'separable', type: 'quiz',
+    question: '"Kannst du morgen ___ ___?" — aufstehen (Can you get up early tomorrow?)',
+    options: ['aufstehst … früh','aufstehen … früh','früh … aufstehen','stehst … auf'], correct: 1,
+    explanation: '<strong>aufstehen</strong> stays together as infinitive after "kannst" (modal verb)! "Kannst du morgen früh aufstehen?"',
+    hint: 'When a modal verb is present, separable verbs stay TOGETHER as infinitive at the end!'
+  },
+  {
+    cat: 'modal', type: 'quiz',
+    question: '"Darf ich ___ öffnen?" (May I open the window?) — das Fenster',
+    options: ['das Fenster öffnet','das Fenster öffnen','öffne das Fenster','das Fenster öffnest'], correct: 1,
+    explanation: '<strong>das Fenster öffnen</strong> — After modal "darf", the main verb must be in infinitive at the end. "Darf ich das Fenster öffnen?"',
+    hint: 'Modal verb → main verb goes to the end in... which form?'
+  },
+];
+
+// ===== STATE =====
+let allCards = [...CARDS];
+let filteredCards = [...allCards];
+let currentIndex = 0;
+let isFlipped = false;
+let correctCount = 0;
+let wrongCount = 0;
+let answeredCards = new Set();
+let totalAnswerable = 0;
+
+function countAnswerable(cards) {
+  return cards.filter(c => c.type === 'quiz' || c.type === 'fill-blank').length;
+}
+
+function filterCategory(cat) {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (cat === 'all') filteredCards = [...allCards];
+  else filteredCards = allCards.filter(c => c.cat === cat);
+  currentIndex = 0;
+  correctCount = 0;
+  wrongCount = 0;
+  answeredCards = new Set();
+  totalAnswerable = countAnswerable(filteredCards);
+  renderCard();
+  updateScore();
+}
+
+function updateScore() {
+  document.getElementById('correct-count').textContent = correctCount;
+  document.getElementById('wrong-count').textContent = wrongCount;
+  const total = filteredCards.length;
+  document.getElementById('total').textContent = total;
+  document.getElementById('cur').textContent = Math.min(currentIndex + 1, total);
+  const pct = total > 0 ? ((currentIndex) / total) * 100 : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function flipCard() {
+  const inner = document.getElementById('card-inner');
+  isFlipped = !isFlipped;
+  if (isFlipped) inner.classList.add('flipped');
+  else inner.classList.remove('flipped');
+}
+
+function renderCard() {
+  document.getElementById('end-screen').classList.remove('show');
+  document.getElementById('main').style.overflowY = 'auto';
+
+  const card = filteredCards[currentIndex];
+  if (!card) return showEnd();
+
+  updateScore();
+
+  const front = document.getElementById('card-front');
+  const back = document.getElementById('card-back');
+  const quizSec = document.getElementById('quiz-section');
+  const feedbackBox = document.getElementById('feedback-box');
+  const inner = document.getElementById('card-inner');
+  const cardScene = document.getElementById('card-scene');
+
+  inner.classList.remove('flipped');
+  isFlipped = false;
+  feedbackBox.className = 'feedback-box';
+  feedbackBox.style.display = 'none';
+
+  if (card.type === 'flashcard') {
+    cardScene.style.display = 'block';
+    quizSec.style.display = 'none';
+
+    const d = card.front;
+    front.innerHTML = `
+      <div class="mode-badge">Flashcard</div>
+      <div class="card-category-label">${d.label}</div>
+      <div class="card-german">${d.german}</div>
+      ${d.hint ? `<div class="card-hint">💡 ${d.hint}</div>` : ''}
+      <div class="tap-hint">TAP TO FLIP</div>
+    `;
+
+    const b = card.back;
+    let tableHtml = '';
+    if (b.table) {
+      tableHtml = '<table class="card-table">';
+      if (b.table[0].length === 3) {
+        tableHtml += '<tr><th>Case</th><th>German</th><th>English</th></tr>';
+      } else if (b.table[0].length === 2) {
+        // detect if it's pronoun or verb table
+        tableHtml += '';
+      }
+      b.table.forEach(row => {
+        tableHtml += '<tr>' + row.map((cell, i) => `<td>${cell}</td>`).join('') + '</tr>';
+      });
+      tableHtml += '</table>';
+    }
+    back.innerHTML = `
+      <div class="mode-badge" style="background:rgba(76,201,240,0.12);color:var(--blue)">Answer</div>
+      ${b.english ? `<div class="card-english">${b.english}</div>` : ''}
+      ${tableHtml}
+      ${b.note ? `<div class="card-explanation">${b.note}</div>` : ''}
+    `;
+
+  } else if (card.type === 'reading-intro') {
+    cardScene.style.display = 'block';
+    quizSec.style.display = 'none';
+
+    front.innerHTML = `
+      <div class="mode-badge reading-mode">📖 Reading</div>
+      <div class="card-category-label">${card.title}</div>
+      <div class="card-explanation" style="color:var(--text);font-size:0.85rem;line-height:1.6;">${card.text}</div>
+      <div class="tap-hint">TAP FOR TRANSLATION</div>
+    `;
+    back.innerHTML = `
+      <div class="mode-badge reading-mode">🇬🇧 Translation</div>
+      <div class="card-explanation" style="color:var(--blue);font-size:0.82rem;line-height:1.6;">${card.translation}</div>
+    `;
+
+  } else if (card.type === 'quiz') {
+    cardScene.style.display = 'none';
+    quizSec.style.display = 'block';
+    quizSec.innerHTML = `
+      <div class="mode-badge quiz-mode">❓ Quiz</div>
+      <div class="quiz-question">${card.question}</div>
+      <div class="quiz-options">
+        ${card.options.map((opt, i) => `<button class="quiz-btn" onclick="answerQuiz(${i}, this)">${opt}</button>`).join('')}
+      </div>
+    `;
+
+  } else if (card.type === 'fill-blank') {
+    cardScene.style.display = 'none';
+    quizSec.style.display = 'block';
+    quizSec.innerHTML = `
+      <div class="mode-badge quiz-mode">✍️ Fill in the Blank</div>
+      <div class="quiz-question">${card.question}</div>
+      <div class="fill-input-wrap">
+        <input class="fill-input" type="text" placeholder="Type your answer..." id="fill-answer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter')checkFill()">
+        <button class="fill-submit" onclick="checkFill()">→</button>
+      </div>
+    `;
+    setTimeout(() => {
+      const inp = document.getElementById('fill-answer');
+      if (inp) inp.focus();
+    }, 300);
+  }
+}
+
+function answerQuiz(idx, btn) {
+  const card = filteredCards[currentIndex];
+  const buttons = document.querySelectorAll('.quiz-btn');
+  const feedbackBox = document.getElementById('feedback-box');
+  const cardId = currentIndex;
+
+  buttons.forEach(b => b.classList.add('disabled'));
+
+  const isCorrect = idx === card.correct;
+  btn.classList.add(isCorrect ? 'correct-answer' : 'wrong-answer');
+  buttons[card.correct].classList.add('correct-answer');
+
+  if (!answeredCards.has(cardId)) {
+    answeredCards.add(cardId);
+    if (isCorrect) correctCount++;
+    else wrongCount++;
+    updateScore();
+  }
+
+  feedbackBox.className = 'feedback-box show ' + (isCorrect ? 'success' : 'error');
+  feedbackBox.style.display = 'block';
+  if (isCorrect) {
+    feedbackBox.innerHTML = `<strong>✓ Richtig! Sehr gut!</strong><div class="explanation">${card.explanation}</div>`;
+  } else {
+    feedbackBox.innerHTML = `<strong>✗ Leider falsch.</strong><div class="explanation">💡 Hint: <em>${card.hint}</em><br><br>${card.explanation}</div>`;
+  }
+  feedbackBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function checkFill() {
+  const card = filteredCards[currentIndex];
+  const inp = document.getElementById('fill-answer');
+  if (!inp) return;
+  const userAns = inp.value.trim().toLowerCase();
+  const correctAns = card.answer.toLowerCase();
+  const feedbackBox = document.getElementById('feedback-box');
+  const cardId = currentIndex;
+
+  const isCorrect = userAns === correctAns;
+
+  if (!answeredCards.has(cardId)) {
+    answeredCards.add(cardId);
+    if (isCorrect) correctCount++;
+    else wrongCount++;
+    updateScore();
+  }
+
+  inp.disabled = true;
+  document.querySelector('.fill-submit').disabled = true;
+
+  feedbackBox.className = 'feedback-box show ' + (isCorrect ? 'success' : 'error');
+  feedbackBox.style.display = 'block';
+  if (isCorrect) {
+    feedbackBox.innerHTML = `<strong>✓ Perfekt! "<em>${card.answer}</em>" ist richtig!</strong><div class="explanation">${card.hint}</div>`;
+  } else {
+    feedbackBox.innerHTML = `<strong>✗ Die Antwort ist: "<em>${card.answer}</em>"</strong><div class="explanation">💡 ${card.hint}</div>`;
+    if (isCorrect === false) {
+      inp.classList.add('shake');
+      setTimeout(() => inp.classList.remove('shake'), 500);
+    }
+  }
+}
+
+function nextCard() {
+  if (currentIndex < filteredCards.length - 1) {
+    currentIndex++;
+    renderCard();
+  } else {
+    showEnd();
+  }
+}
+
+function prevCard() {
+  if (currentIndex > 0) {
+    currentIndex--;
+    renderCard();
+  }
+}
+
+function showEnd() {
+  document.getElementById('card-scene').style.display = 'none';
+  document.getElementById('quiz-section').style.display = 'none';
+  document.getElementById('feedback-box').style.display = 'none';
+  document.getElementById('card-counter').style.display = 'none';
+  const endScreen = document.getElementById('end-screen');
+  endScreen.classList.add('show');
+  document.getElementById('final-score-val').textContent = correctCount;
+  document.getElementById('final-total-val').textContent = totalAnswerable;
+  document.getElementById('progress-bar').style.width = '100%';
+}
+
+function restart() {
+  currentIndex = 0;
+  correctCount = 0;
+  wrongCount = 0;
+  answeredCards = new Set();
+  totalAnswerable = countAnswerable(filteredCards);
+  document.getElementById('card-counter').style.display = 'block';
+  document.getElementById('end-screen').classList.remove('show');
+  renderCard();
+  updateScore();
+}
+
+// Init
+totalAnswerable = countAnswerable(filteredCards);
+renderCard();
+updateScore();
+</script>
+</body>
+</html>
